@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Угадай мелодию</title>
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+
+  body {
+    background-color: #080c18;
+    color: #ffffff;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px;
+  }
+
+  .game-card {
+    width: 100%;
+    max-width: 440px;
+    background: linear-gradient(180deg, #12182d 0%, #0f1527 100%);
+    border-radius: 26px;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+  }
+
+  .play-field {
+    position: relative;
+    width: 100%;
+    height: 450px;
+    cursor: pointer;
+    overflow: hidden;
+  }
+
+  .top-controls {
+    position: absolute;
+    top: 18px;
+    right: 18px;
+    display: flex;
+    gap: 12px;
+    z-index: 20;
+  }
+
+  .circle-btn {
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    border: none;
+    background: #d92648;
+    color: #ffffff;
+    font-size: 21px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 6px 16px rgba(217, 38, 72, 0.35);
+    transition: transform 0.15s ease, background 0.15s ease;
+  }
+
+  .circle-btn:hover {
+    background: #eb3154;
+    transform: scale(1.06);
+  }
+
+  .circle-btn:active {
+    transform: scale(0.95);
+  }
+
+  .music-item {
+    position: absolute;
+    width: 82px;
+    height: 82px;
+    transform: translate(-50%, -50%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    z-index: 10;
+    transition: transform 0.25s ease, opacity 0.3s ease, filter 0.25s ease;
+  }
+
+  .music-item:hover {
+    transform: translate(-50%, -50%) scale(1.08);
+    filter: drop-shadow(0 0 12px rgba(255, 255, 255, 0.25));
+  }
+
+  .music-item.collected {
+    opacity: 0;
+    pointer-events: none;
+    transform: translate(-50%, -50%) scale(0.4);
+  }
+
+  .music-item svg {
+    width: 72px;
+    height: 72px;
+    overflow: visible;
+  }
+
+  .player {
+    position: absolute;
+    width: 74px;
+    height: 92px;
+    transform: translate(-50%, -50%);
+    z-index: 15;
+    pointer-events: none;
+    transition: left 0.45s cubic-bezier(0.22, 1, 0.36, 1), top 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    filter: drop-shadow(0 0 18px rgba(230, 46, 77, 0.55));
+  }
+
+  .player.walking {
+    animation: hop 0.28s infinite alternate ease-in-out;
+  }
+
+  @keyframes hop {
+    from { margin-top: 0px; }
+    to { margin-top: -7px; }
+  }
+
+  .divider {
+    height: 2px;
+    background: #e62e4d;
+    margin: 0 20px;
+    border-radius: 2px;
+  }
+
+  .inventory-section {
+    padding: 18px 20px 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .inventory-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .inventory-label {
+    color: #e63956;
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .slots {
+    display: flex;
+    gap: 10px;
+    flex: 1;
+    justify-content: flex-end;
+  }
+
+  .slot {
+    width: 58px;
+    height: 58px;
+    border-radius: 14px;
+    background: #1a2544;
+    border: 1.5px solid #2e3f6e;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: border-color 0.25s ease, background 0.25s ease, transform 0.25s ease;
+  }
+
+  .slot.filled {
+    background: #213059;
+    border-color: #e62e4d;
+    animation: popIn 0.3s ease;
+  }
+
+  .slot svg {
+    width: 36px;
+    height: 36px;
+  }
+
+  @keyframes popIn {
+    0% { transform: scale(0.7); }
+    70% { transform: scale(1.1); }
+    100% { transform: scale(1); }
+  }
+
+  .victory-banner {
+    display: none;
+    text-align: center;
+    background: rgba(230, 46, 77, 0.16);
+    border: 1.5px solid #e62e4d;
+    color: #ffccd5;
+    padding: 10px 14px;
+    border-radius: 12px;
+    font-weight: 800;
+    font-size: 15px;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+  }
+
+  .victory-banner.show {
+    display: block;
+    animation: fadeIn 0.35s ease;
+  }
+
+  /* Quiz Overlay */
+  .overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(8, 12, 24, 0.88);
+    backdrop-filter: blur(6px);
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 22px;
+    z-index: 30;
+    animation: fadeIn 0.2s ease;
+  }
+
+  .overlay.show {
+    display: flex;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  .modal-box {
+    width: 100%;
+    background: #161f3b;
+    border: 1px solid #2e3f6e;
+    border-radius: 20px;
+    padding: 20px;
+    text-align: center;
+    box-shadow: 0 14px 35px rgba(0, 0, 0, 0.5);
+  }
+
+  .modal-title {
+    font-size: 18px;
+    font-weight: 700;
+    margin-bottom: 6px;
+    color: #ffffff;
+  }
+
+  .modal-subtitle {
+    font-size: 13px;
+    color: #9fb0db;
+    margin-bottom: 14px;
+  }
+
+  .replay-btn {
+    background: #25345e;
+    color: #ffffff;
+    border: 1px solid #3c528f;
+    border-radius: 10px;
+    padding: 8px 16px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    margin-bottom: 14px;
+    transition: background 0.15s ease;
+  }
+
+  .replay-btn:hover {
+    background: #30447a;
+  }
+
+  .options-list {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+
+  .option-btn {
+    width: 100%;
+    padding: 11px 14px;
+    border-radius: 12px;
+    border: 1.5px solid #2e3f6e;
+    background: #1c2749;
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: left;
+    transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+  }
+
+  .option-btn:hover {
+    background: #253461;
+    border-color: #5470bd;
+  }
+
+  .option-btn.wrong {
+    background: rgba(217, 38, 72, 0.25);
+    border-color: #d92648;
+  }
+
+  .option-btn.correct {
+    background: rgba(46, 204, 113, 0.25);
+    border-color: #2ecc71;
+  }
+
+  .close-modal-btn {
+    margin-top: 14px;
+    background: transparent;
+    border: none;
+    color: #8fa1cf;
+    font-size: 13px;
+    cursor: pointer;
+    text-decoration: underline;
+  }
+
+  .toast {
+    position: absolute;
+    top: 76px;
+    left: 20px;
+    right: 20px;
+    background: rgba(26, 37, 68, 0.96);
+    border: 1px solid #e62e4d;
+    color: #ffffff;
+    padding: 12px 14px;
+    border-radius: 14px;
+    font-size: 13px;
+    line-height: 1.4;
+    z-index: 25;
+    display: none;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
+  }
+
+  .toast.show {
+    display: block;
+    animation: fadeIn 0.2s ease;
+  }
+
+  @media (max-width: 400px) {
+    .play-field { height: 400px; }
+    .slot { width: 48px; height: 48px; border-radius: 11px; }
+    .inventory-label { font-size: 11px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="game-card">
+  <div class="play-field" id="playField">
+    <div class="top-controls">
+      <button class="circle-btn" id="hintBtn" title="Подсказка" aria-label="Подсказка">?</button>
+      <button class="circle-btn" id="restartBtn" title="Начать заново" aria-label="Начать заново">↺</button>
+    </div>
+
+    <div class="toast" id="hintToast"></div>
+
+    <!-- Item 1: Musical Note (Top-Left) -->
+    <div class="music-item" id="item-0" data-index="0" style="left: 28%; top: 32%;">
+      <svg viewBox="0 0 80 80">
+        <defs>
+          <linearGradient id="noteGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#a855f7"/>
+            <stop offset="100%" stop-color="#6366f1"/>
+          </linearGradient>
+        </defs>
+        <path d="M28 54V18l30-6v36" fill="none" stroke="url(#noteGrad)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M28 26l30-6" stroke="#c084fc" stroke-width="5" stroke-linecap="round"/>
+        <ellipse cx="21" cy="55" rx="10" ry="7.5" transform="rotate(-18 21 55)" fill="url(#noteGrad)"/>
+        <ellipse cx="51" cy="49" rx="10" ry="7.5" transform="rotate(-18 51 49)" fill="url(#noteGrad)"/>
+      </svg>
+    </div>
+
+    <!-- Item 2: Treble Clef on Staff (Top-Right) -->
+    <div class="music-item" id="item-1" data-index="1" style="left: 72%; top: 32%;">
+      <svg viewBox="0 0 80 80">
+        <g stroke="#64748b" stroke-width="2.2" stroke-linecap="round">
+          <line x1="12" y1="24" x2="68" y2="24"/>
+          <line x1="12" y1="32" x2="68" y2="32"/>
+          <line x1="12" y1="40" x2="68" y2="40"/>
+          <line x1="12" y1="48" x2="68" y2="48"/>
+          <line x1="12" y1="56" x2="68" y2="56"/>
+          <line x1="15" y1="24" x2="15" y2="56" stroke-width="3"/>
+        </g>
+        <path d="M43 63c-4 0-7-2.5-7-5.5 0-2.5 2-4.5 4.5-4.5 2 0 3.5 1.5 3.5 3.3 0 1.4-1 2.4-2.2 2.4M43 63c3 0 5-2.5 4.5-6.5L42 18c-.5-3.5 2.5-6 5-4 2.5 2 2 7-2 11l-9 9c-4 4-5 10-1 14 4 4 11 3 14-1.5 2.5-3.8 1-9.5-3.5-11-4-1.3-8 1.5-8 5.5 0 3 2.5 5.5 5.5 5.5"
+              fill="none" stroke="#94a3b8" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <!-- Item 3: CD Disc (Bottom-Left) -->
+    <div class="music-item" id="item-2" data-index="2" style="left: 28%; top: 53%;">
+      <svg viewBox="0 0 80 80">
+        <defs>
+          <linearGradient id="cdBase" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#f8fafc"/>
+            <stop offset="30%" stop-color="#cbd5e1"/>
+            <stop offset="50%" stop-color="#94a3b8"/>
+            <stop offset="75%" stop-color="#e2e8f0"/>
+            <stop offset="100%" stop-color="#64748b"/>
+          </linearGradient>
+          <linearGradient id="cdShine1" x1="0" y1="1" x2="1" y2="0">
+            <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.55"/>
+            <stop offset="50%" stop-color="#a855f7" stop-opacity="0.45"/>
+            <stop offset="100%" stop-color="#f43f5e" stop-opacity="0.5"/>
+          </linearGradient>
+        </defs>
+        <circle cx="40" cy="40" r="30" fill="url(#cdBase)" stroke="#94a3b8" stroke-width="1.5"/>
+        <path d="M40 40 L16 22 A30 30 0 0 1 46 10 Z" fill="url(#cdShine1)"/>
+        <path d="M40 40 L64 58 A30 30 0 0 1 34 70 Z" fill="url(#cdShine1)"/>
+        <circle cx="40" cy="40" r="10" fill="#cbd5e1" stroke="#64748b" stroke-width="1.5"/>
+        <circle cx="40" cy="40" r="4.5" fill="#11172a"/>
+      </svg>
+    </div>
+
+    <!-- Item 4: Golden Bell (Bottom-Right) -->
+    <div class="music-item" id="item-3" data-index="3" style="left: 72%; top: 53%;">
+      <svg viewBox="0 0 80 80">
+        <defs>
+          <linearGradient id="bellGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#fde047"/>
+            <stop offset="45%" stop-color="#f59e0b"/>
+            <stop offset="100%" stop-color="#b45309"/>
+          </linearGradient>
+        </defs>
+        <circle cx="40" cy="14" r="4.5" fill="none" stroke="#f59e0b" stroke-width="3.5"/>
+        <circle cx="40" cy="63" r="6.5" fill="#d97706"/>
+        <path d="M40 17c-13 0-20 9-20 23 0 9-4 14-7 17h54c-3-3-7-8-7-17 0-14-7-23-20-23z" fill="url(#bellGrad)"/>
+        <ellipse cx="40" cy="57" rx="27" ry="4" fill="#b45309"/>
+        <path d="M29 25c-3 4-4 10-4 16" fill="none" stroke="#fef08a" stroke-width="3" stroke-linecap="round" opacity="0.85"/>
+      </svg>
+    </div>
+
+    <!-- Red Two-Eyed Character -->
+    <div class="player" id="player" style="left: 28%; top: 38%;">
+      <svg viewBox="0 0 80 98" width="100%" height="100%">
+        <path d="M22 24 C22 10, 58 10, 58 24 L58 28 C68 30, 72 37, 72 47 L72 78 C72 87, 65 92, 56 92 L24 92 C15 92, 8 87, 8 78 L8 47 C8 37, 12 30, 22 28 Z" fill="#e62e4d"/>
+        <circle cx="33" cy="46" r="4.8" fill="#ffffff"/>
+        <circle cx="53" cy="46" r="4.8" fill="#ffffff"/>
+      </svg>
+    </div>
+  </div>
+
+  <div class="divider"></div>
+
+  <div class="inventory-section">
+    <div class="inventory-row">
+      <div class="inventory-label">ИНВЕНТАРЬ</div>
+      <div class="slots">
+        <div class="slot" id="slot-0"></div>
+        <div class="slot" id="slot-1"></div>
+        <div class="slot" id="slot-2"></div>
+        <div class="slot" id="slot-3"></div>
+      </div>
+    </div>
+    <div class="victory-banner" id="victoryBanner">🎉 Игра пройдена! Все мелодии угаданы!</div>
+  </div>
+
+  <!-- Melody Quiz Modal -->
+  <div class="overlay" id="quizOverlay">
+    <div class="modal-box">
+      <div class="modal-title" id="modalTitle">Угадай мелодию</div>
+      <div class="modal-subtitle">Послушай фрагмент и выбери правильное название</div>
+      <button class="replay-btn" id="replayBtn">🔊 Повторить мелодию</button>
+      <div class="options-list" id="optionsList"></div>
+      <button class="close-modal-btn" id="closeModalBtn">Вернуться на поле</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const MELODIES = [
+    {
+      id: 0,
+      title: "В лесу родилась ёлочка",
+      hint: "Новогодняя детская песня про зелёную красавицу из леса.",
+      options: [
+        "В лесу родилась ёлочка",
+        "Маленькой ёлочке холодно зимой",
+        "Кабы не было зимы",
+        "Три белых коня"
+      ],
+      notes: [
+        { f: 261.63, d: 0.35 }, // C4
+        { f: 440.00, d: 0.35 }, // A4
+        { f: 440.00, d: 0.35 }, // A4
+        { f: 392.00, d: 0.35 }, // G4
+        { f: 440.00, d: 0.35 }, // A4
+        { f: 349.23, d: 0.35 }, // F4
+        { f: 261.63, d: 0.35 }, // C4
+        { f: 261.63, d: 0.55 }  // C4
+      ]
+    },
+    {
+      id: 1,
+      title: "Два весёлых гуся",
+      hint: "Народная песенка про бабусю и двух гусей — серого и белого.",
+      options: [
+        "Антошка",
+        "Два весёлых гуся",
+        "Чунга-Чанга",
+        "Улыбка"
+      ],
+      notes: [
+        { f: 349.23, d: 0.30 }, // F4
+        { f: 329.63, d: 0.30 }, // E4
+        { f: 293.66, d: 0.30 }, // D4
+        { f: 261.63, d: 0.30 }, // C4
+        { f: 392.00, d: 0.50 }, // G4
+        { f: 392.00, d: 0.50 }  // G4
+      ]
+    },
+    {
+      id: 2,
+      title: "Во поле берёза стояла",
+      hint: "Известная русская народная хороводная песня.",
+      options: [
+        "Калинка",
+        "Катюша",
+        "Во поле берёза стояла",
+        "Светит месяц"
+      ],
+      notes: [
+        { f: 440.00, d: 0.32 }, // A4
+        { f: 440.00, d: 0.32 }, // A4
+        { f: 440.00, d: 0.32 }, // A4
+        { f: 440.00, d: 0.32 }, // A4
+        { f: 392.00, d: 0.32 }, // G4
+        { f: 349.23, d: 0.32 }, // F4
+        { f: 349.23, d: 0.32 }, // F4
+        { f: 329.63, d: 0.45 }, // E4
+        { f: 293.66, d: 0.55 }  // D4
+      ]
+    },
+    {
+      id: 3,
+      title: "Jingle Bells",
+      hint: "Знаменитая рождественская мелодия с бубенцами (подсказка — колокольчик!).",
+      options: [
+        "Happy Birthday",
+        "We Wish You a Merry Christmas",
+        "Jingle Bells",
+        "Silent Night"
+      ],
+      notes: [
+        { f: 329.63, d: 0.28 }, // E4
+        { f: 329.63, d: 0.28 }, // E4
+        { f: 329.63, d: 0.50 }, // E4
+        { f: 329.63, d: 0.28 }, // E4
+        { f: 329.63, d: 0.28 }, // E4
+        { f: 329.63, d: 0.50 }, // E4
+        { f: 329.63, d: 0.28 }, // E4
+        { f: 392.00, d: 0.28 }, // G4
+        { f: 261.63, d: 0.35 }, // C4
+        { f: 293.66, d: 0.25 }, // D4
+        { f: 329.63, d: 0.65 }  // E4
+      ]
+    }
+  ];
+
+  let collected = [false, false, false, false];
+  let activeIndex = null;
+  let audioCtx = null;
+  let activeOscillators = [];
+  let moveTimer = null;
+  let toastTimer = null;
+
+  const playField = document.getElementById("playField");
+  const player = document.getElementById("player");
+  const quizOverlay = document.getElementById("quizOverlay");
+  const optionsList = document.getElementById("optionsList");
+  const replayBtn = document.getElementById("replayBtn");
+  const closeModalBtn = document.getElementById("closeModalBtn");
+  const hintBtn = document.getElementById("hintBtn");
+  const restartBtn = document.getElementById("restartBtn");
+  const hintToast = document.getElementById("hintToast");
+  const victoryBanner = document.getElementById("victoryBanner");
+
+  function getAudioContext() {
+    if (!audioCtx) {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AudioContext();
+    }
+    if (audioCtx.state === "suspended") {
+      audioCtx.resume();
+    }
+    return audioCtx;
+  }
+
+  function stopMelody() {
+    activeOscillators.forEach(osc => {
+      try { osc.stop(); } catch (e) {}
+    });
+    activeOscillators = [];
+  }
+
+  function playMelody(notes) {
+    stopMelody();
+    const ctx = getAudioContext();
+    let startTime = ctx.currentTime + 0.05;
+
+    notes.forEach(note => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(note.f, startTime);
+
+      gain.gain.setValueAtTime(0.001, startTime);
+      gain.gain.exponentialRampToValueAtTime(0.24, startTime + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.001, startTime + note.d * 0.92);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+
+      osc.start(startTime);
+      osc.stop(startTime + note.d);
+      activeOscillators.push(osc);
+      startTime += note.d;
+    });
+  }
+
+  function playSuccessSound() {
+    playMelody([
+      { f: 523.25, d: 0.14 },
+      { f: 659.25, d: 0.14 },
+      { f: 783.99, d: 0.28 }
+    ]);
+  }
+
+  function movePlayerTo(leftPercent, topPercent, onArrive) {
+    player.classList.add("walking");
+    player.style.left = leftPercent + "%";
+    player.style.top = topPercent + "%";
+
+    clearTimeout(moveTimer);
+    moveTimer = setTimeout(() => {
+      player.classList.remove("walking");
+      if (onArrive) onArrive();
+    }, 460);
+  }
+
+  // Click on empty playfield moves the character
+  playField.addEventListener("click", (e) => {
+    if (e.target.closest(".music-item") || e.target.closest(".top-controls")) return;
+    const rect = playField.getBoundingClientRect();
+    let x = ((e.clientX - rect.left) / rect.width) * 100;
+    let y = ((e.clientY - rect.top) / rect.height) * 100;
+    x = Math.max(12, Math.min(88, x));
+    y = Math.max(18, Math.min(85, y));
+    movePlayerTo(x, y);
+  });
+
+  // Click on musical items
+  document.querySelectorAll(".music-item").forEach(item => {
+    item.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const idx = Number(item.dataset.index);
+      if (collected[idx]) return;
+
+      const left = parseFloat(item.style.left);
+      const top = parseFloat(item.style.top) + 6;
+
+      movePlayerTo(left, top, () => {
+        openQuiz(idx);
+      });
+    });
+  });
+
+  function openQuiz(idx) {
+    activeIndex = idx;
+    const data = MELODIES[idx];
+    optionsList.innerHTML = "";
+
+    data.options.forEach(optionText => {
+      const btn = document.createElement("button");
+      btn.className = "option-btn";
+      btn.textContent = optionText;
+      btn.addEventListener("click", () => handleAnswer(btn, optionText === data.title));
+      optionsList.appendChild(btn);
+    });
+
+    quizOverlay.classList.add("show");
+    playMelody(data.notes);
+  }
+
+  function handleAnswer(btn, isCorrect) {
+    if (!isCorrect) {
+      btn.classList.add("wrong");
+      return;
+    }
+
+    btn.classList.add("correct");
+    stopMelody();
+    playSuccessSound();
+
+    const idx = activeIndex;
+    collected[idx] = true;
+
+    const itemEl = document.getElementById("item-" + idx);
+    itemEl.classList.add("collected");
+
+    // Place icon in next empty inventory slot
+    const filledCount = collected.filter(Boolean).length;
+    const slotEl = document.getElementById("slot-" + (filledCount - 1));
+    slotEl.innerHTML = itemEl.innerHTML;
+    slotEl.classList.add("filled");
+
+    setTimeout(() => {
+      quizOverlay.classList.remove("show");
+      activeIndex = null;
+      if (collected.every(Boolean)) {
+        victoryBanner.classList.add("show");
+      }
+    }, 550);
+  }
+
+  replayBtn.addEventListener("click", () => {
+    if (activeIndex !== null) {
+      playMelody(MELODIES[activeIndex].notes);
+    }
+  });
+
+  closeModalBtn.addEventListener("click", () => {
+    stopMelody();
+    quizOverlay.classList.remove("show");
+    activeIndex = null;
+  });
+
+  hintBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const remaining = MELODIES.filter((_, i) => !collected[i]);
+    let message = "";
+    if (remaining.length === 0) {
+      message = "Все 4 мелодии уже в инвентаре! Нажми ↺, чтобы сыграть снова.";
+    } else {
+      const next = remaining[0];
+      message = "Подсказка: нажми на предмет на поле, чтобы прослушать мелодию. " + next.hint;
+    }
+
+    hintToast.textContent = message;
+    hintToast.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      hintToast.classList.remove("show");
+    }, 4500);
+  });
+
+  restartBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    stopMelody();
+    quizOverlay.classList.remove("show");
+    hintToast.classList.remove("show");
+    victoryBanner.classList.remove("show");
+    collected = [false, false, false, false];
+    activeIndex = null;
+
+    for (let i = 0; i < 4; i++) {
+      document.getElementById("item-" + i).classList.remove("collected");
+      const slot = document.getElementById("slot-" + i);
+      slot.innerHTML = "";
+      slot.classList.remove("filled");
+    }
+
+    movePlayerTo(28, 38);
+  });
+</script>
+</body>
+</html>
